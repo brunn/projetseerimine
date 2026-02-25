@@ -15,7 +15,7 @@ kuni 16 samaaegset tsooni.
 ## Omadused
 
 - **Multi-zone** — kuni 16 iseseisvat projitseerimisala
-- **Iga tsoon oma meediaga** — MP4, MKV, AVI, WebM, MOV, GIF jm (kõik mida ffmpeg toetab)
+- **Iga tsoon oma meediaga** — video (MP4, MKV, AVI, WebM, MOV, GIF) + pildid (JPG, PNG, BMP, WebP, TIFF)
 - **Reaalajas kalibratsioon** — lohista nurki hiirega, pilt kohandub koheselt
 - **Automaatne salvestamine** — seanss salvestatakse iga 3 sekundi järel
 - **Fullscreen** — käivitub otse projektoril, tuvastab teise ekraani automaatselt

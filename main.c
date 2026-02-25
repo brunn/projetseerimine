@@ -350,7 +350,7 @@ int main(int argc, char **argv)
                 case SDLK_m:
                     if (nzones > 0) {
                         FILE *p = popen("zenity --file-selection --title='Vali meedia' "
-                                        "--file-filter='Video|*.mp4 *.mkv *.avi *.webm *.mov *.gif' "
+                                        "--file-filter='Meedia|*.mp4 *.mkv *.avi *.webm *.mov *.gif *.jpg *.jpeg *.png *.bmp *.tiff *.webp' "
                                         "2>/dev/null", "r");
                         if (p) {
                             char path[512] = {0};

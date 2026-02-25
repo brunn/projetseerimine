@@ -96,7 +96,8 @@ Iga tsoon: `zone` märksõna, nurgakoordinaadid (8 numbrit), meedia tee
 
 ## Toetatud meediaformaadid
 
-Kõik mida ffmpeg suudab dekodeerida: MP4, MKV, AVI, WebM, MOV, GIF jm.
+**Video:** MP4, MKV, AVI, WebM, MOV, GIF — kõik mida ffmpeg toetab.
+**Pildid:** JPG, PNG, BMP, WebP, TIFF — ffmpeg dekodeerib pildid ühe frame'ina, kuvatakse staatiliselt.
 
 ## Nõuded
 
