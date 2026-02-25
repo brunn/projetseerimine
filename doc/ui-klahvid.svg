@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 400" font-family="monospace">
+  <rect width="700" height="400" rx="12" fill="#0d0d1a"/>
+  <text x="350" y="35" fill="white" font-size="16" text-anchor="middle" font-weight="bold">Klahvikombinatsioonid</text>
+  <!-- key function pairs -->
+  <g transform="translate(60,60)">
+    <!-- column 1 -->
+    <rect x="0" y="0" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="21" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">N</text>
+    <text x="60" y="21" fill="#ccc" font-size="13">Lisa uus tsoon</text>
+
+    <rect x="0" y="45" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="66" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">M</text>
+    <text x="60" y="66" fill="#ccc" font-size="13">Vali meediafail</text>
+
+    <rect x="0" y="90" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="111" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">X</text>
+    <text x="60" y="111" fill="#ccc" font-size="13">Kustuta tsoon</text>
+
+    <rect x="0" y="135" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="156" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">Tab</text>
+    <text x="60" y="156" fill="#ccc" font-size="13">Järgmine tsoon</text>
+
+    <rect x="0" y="180" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="201" fill="#00d4ff" font-size="13" text-anchor="middle" font-weight="bold">1-9</text>
+    <text x="60" y="201" fill="#ccc" font-size="13">Vali tsoon nr</text>
+  </g>
+  <g transform="translate(380,60)">
+    <!-- column 2 -->
+    <rect x="0" y="0" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="21" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">S</text>
+    <text x="60" y="21" fill="#ccc" font-size="13">Salvesta</text>
+
+    <rect x="0" y="45" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="66" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">L</text>
+    <text x="60" y="66" fill="#ccc" font-size="13">Laadi konfig</text>
+
+    <rect x="0" y="90" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="111" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">C</text>
+    <text x="60" y="111" fill="#ccc" font-size="13">Peida handles</text>
+
+    <rect x="0" y="135" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="156" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">R</text>
+    <text x="60" y="156" fill="#ccc" font-size="13">Reset nurgad</text>
+
+    <rect x="0" y="180" width="45" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="22" y="201" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">F</text>
+    <text x="60" y="201" fill="#ccc" font-size="13">Fullscreen</text>
+  </g>
+  <!-- bottom keys -->
+  <g transform="translate(60,300)">
+    <rect x="0" y="0" width="80" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="40" y="21" fill="#00d4ff" font-size="13" text-anchor="middle" font-weight="bold">Space</text>
+    <text x="95" y="21" fill="#ccc" font-size="13">Paus / play</text>
+
+    <rect x="250" y="0" width="50" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="275" y="21" fill="#00d4ff" font-size="14" text-anchor="middle" font-weight="bold">Q</text>
+    <text x="315" y="21" fill="#ccc" font-size="13">Välju</text>
+
+    <rect x="430" y="0" width="50" height="32" rx="6" fill="#2a2a4a" stroke="#555" stroke-width="1.5"/>
+    <text x="455" y="21" fill="#ff6666" font-size="11" text-anchor="middle" font-weight="bold">Esc</text>
+    <text x="495" y="21" fill="#ccc" font-size="13">Välju</text>
+  </g>
+  <!-- mouse -->
+  <g transform="translate(60,350)">
+    <text x="0" y="20" fill="#888" font-size="12">🖱 Hiir: kliki ja lohista mis tahes nurka — valib tsooni automaatselt</text>
+  </g>
+</svg>

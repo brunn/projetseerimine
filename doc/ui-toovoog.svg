@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" font-family="sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#00d4ff"/>
+    </marker>
+  </defs>
+  <rect width="800" height="320" rx="12" fill="#0d0d1a"/>
+  <!-- step boxes -->
+  <rect x="30"  y="40" width="130" height="80" rx="10" fill="#1a1a3e" stroke="#0055ee" stroke-width="2"/>
+  <rect x="190" y="40" width="130" height="80" rx="10" fill="#1a1a3e" stroke="#00bb55" stroke-width="2"/>
+  <rect x="350" y="40" width="130" height="80" rx="10" fill="#1a1a3e" stroke="#ff6600" stroke-width="2"/>
+  <rect x="510" y="40" width="130" height="80" rx="10" fill="#1a1a3e" stroke="#aa22ff" stroke-width="2"/>
+  <rect x="670" y="40" width="110" height="80" rx="10" fill="#1a1a3e" stroke="#00d4ff" stroke-width="2"/>
+  <!-- arrows -->
+  <line x1="160" y1="80" x2="188" y2="80" stroke="#00d4ff" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="320" y1="80" x2="348" y2="80" stroke="#00d4ff" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="480" y1="80" x2="508" y2="80" stroke="#00d4ff" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="640" y1="80" x2="668" y2="80" stroke="#00d4ff" stroke-width="2" marker-end="url(#arr)"/>
+  <!-- step labels -->
+  <text x="95"  y="72" fill="white" font-size="13" text-anchor="middle" font-weight="bold">N</text>
+  <text x="95"  y="92" fill="#aaa"  font-size="11" text-anchor="middle">Lisa tsoon</text>
+  <text x="255" y="68" fill="white" font-size="13" text-anchor="middle" font-weight="bold">Lohista</text>
+  <text x="255" y="88" fill="#aaa"  font-size="11" text-anchor="middle">nurki paika</text>
+  <text x="415" y="72" fill="white" font-size="13" text-anchor="middle" font-weight="bold">M</text>
+  <text x="415" y="92" fill="#aaa"  font-size="11" text-anchor="middle">Vali meedia</text>
+  <text x="575" y="72" fill="white" font-size="13" text-anchor="middle" font-weight="bold">S</text>
+  <text x="575" y="92" fill="#aaa"  font-size="11" text-anchor="middle">Salvesta</text>
+  <text x="725" y="72" fill="white" font-size="13" text-anchor="middle" font-weight="bold">C</text>
+  <text x="725" y="92" fill="#aaa"  font-size="11" text-anchor="middle">Showtime!</text>
+  <!-- step numbers -->
+  <circle cx="50"  cy="44" r="11" fill="#0055ee"/>
+  <circle cx="210" cy="44" r="11" fill="#00bb55"/>
+  <circle cx="370" cy="44" r="11" fill="#ff6600"/>
+  <circle cx="530" cy="44" r="11" fill="#aa22ff"/>
+  <circle cx="690" cy="44" r="11" fill="#00d4ff"/>
+  <text x="50"  y="48" fill="white" font-size="11" text-anchor="middle">1</text>
+  <text x="210" y="48" fill="white" font-size="11" text-anchor="middle">2</text>
+  <text x="370" y="48" fill="white" font-size="11" text-anchor="middle">3</text>
+  <text x="530" y="48" fill="white" font-size="11" text-anchor="middle">4</text>
+  <text x="690" y="48" fill="white" font-size="11" text-anchor="middle">5</text>
+  <!-- hardware diagram -->
+  <text x="400" y="165" fill="#666" font-size="12" text-anchor="middle">─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─</text>
+  <!-- laptop -->
+  <rect x="120" y="190" width="120" height="75" rx="6" fill="#1a1a3e" stroke="#444" stroke-width="2"/>
+  <rect x="130" y="197" width="100" height="55" rx="2" fill="#222"/>
+  <text x="180" y="230" fill="#0088ff" font-size="10" text-anchor="middle">projmap</text>
+  <rect x="110" y="265" width="140" height="8" rx="3" fill="#333"/>
+  <text x="180" y="295" fill="#888" font-size="11" text-anchor="middle">Linux laptop</text>
+  <!-- cable -->
+  <line x1="240" y1="225" x2="440" y2="225" stroke="#00d4ff" stroke-width="2" stroke-dasharray="8,4"/>
+  <text x="340" y="218" fill="#00d4ff" font-size="10" text-anchor="middle">HDMI / VGA / DVI</text>
+  <!-- projector -->
+  <rect x="440" y="195" width="130" height="60" rx="8" fill="#1a1a3e" stroke="#444" stroke-width="2"/>
+  <circle cx="480" cy="225" r="15" fill="#333" stroke="#00d4ff" stroke-width="2"/>
+  <circle cx="480" cy="225" r="7" fill="#00d4ff" opacity="0.6"/>
+  <text x="540" y="222" fill="#888" font-size="10">SANYO</text>
+  <text x="540" y="235" fill="#888" font-size="9">PLC-XU305A</text>
+  <text x="505" y="278" fill="#888" font-size="11" text-anchor="middle">Projektor</text>
+  <!-- beam -->
+  <line x1="495" y1="225" x2="700" y2="190" stroke="#00d4ff" stroke-width="1" opacity="0.3"/>
+  <line x1="495" y1="225" x2="700" y2="260" stroke="#00d4ff" stroke-width="1" opacity="0.3"/>
+  <!-- wall -->
+  <rect x="700" y="185" width="60" height="80" rx="4" fill="#1a1a3e" stroke="#444"/>
+  <rect x="705" y="195" width="22" height="28" rx="2" fill="#0055ee" opacity="0.5"/>
+  <rect x="732" y="195" width="22" height="28" rx="2" fill="#00bb55" opacity="0.5"/>
+  <rect x="705" y="228" width="22" height="28" rx="2" fill="#aa22ff" opacity="0.5"/>
+  <rect x="732" y="228" width="22" height="28" rx="2" fill="#ff6600" opacity="0.5"/>
+  <text x="730" y="283" fill="#888" font-size="11" text-anchor="middle">Sein</text>
+</svg>
