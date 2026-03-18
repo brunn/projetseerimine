@@ -48,7 +48,7 @@ VideoPlayer *video_open(const char *path)
     vp->pkt   = av_packet_alloc();
 
     int size = av_image_get_buffer_size(AV_PIX_FMT_RGB24, vp->w, vp->h, 1);
-    vp->data = malloc(size);
+    vp->data = malloc(size + 128);  /* extra padding for SIMD overrun */
     av_image_fill_arrays(vp->rgb->data, vp->rgb->linesize, vp->data,
                          AV_PIX_FMT_RGB24, vp->w, vp->h, 1);
     return vp;

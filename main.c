@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <time.h>
 #include <sys/stat.h>
 #include "mesh.h"
@@ -47,11 +48,12 @@ typedef struct {
     Uint32  last_frame;
     double  frame_ms;
     int     paused;
+    int     type;   /* 0=quad, 1=circle */
+    int     ni;     /* index count for this zone */
 } Zone;
 
 static Zone zones[MAX_ZONES];
 static int nzones = 0, active = 0, show_handles = 1;
-static int ni_global;
 static int dirty = 0;
 static char session_path[512];
 static Uint32 last_autosave = 0;
@@ -111,25 +113,50 @@ static int find_nearest_handle(float nx, float ny, int *out_zone)
 {
     float best = HANDLE_SZ * HANDLE_SZ * 9;
     int bz = -1, bh = -1;
-    for (int z = 0; z < nzones; z++)
-        for (int i = 0; i < 4; i++) {
+    for (int z = 0; z < nzones; z++) {
+        int nhandles = (zones[z].type == 1) ? 2 : 4;
+        for (int i = 0; i < nhandles; i++) {
             float dx = nx - zones[z].corners[i].x;
             float dy = ny - zones[z].corners[i].y;
             float d2 = dx*dx + dy*dy;
             if (d2 < best) { best = d2; bz = z; bh = i; }
         }
+    }
     *out_zone = bz;
     return bh;
+}
+
+/* ---- circle helpers ---- */
+static float circle_radius(const Zone *z)
+{
+    float dx = z->corners[1].x - z->corners[0].x;
+    float dy = z->corners[1].y - z->corners[0].y;
+    return sqrtf(dx*dx + dy*dy);
 }
 
 /* ---- zone lifecycle ---- */
 static void zone_init_gl(Zone *z)
 {
-    int nv = mesh_vertex_count(SUBDIV);
-    int ni = mesh_index_count(SUBDIV);
-    z->verts = malloc(nv * 4 * sizeof(float));
-    unsigned int *idx = malloc(ni * sizeof(unsigned int));
-    mesh_generate(z->corners, SUBDIV, z->verts, idx);
+    int nv, ni;
+    float *verts;
+    unsigned int *idx;
+
+    if (z->type == 1) {
+        nv = mesh_circle_vertex_count();
+        ni = mesh_circle_index_count();
+        verts = malloc(nv * 4 * sizeof(float));
+        idx = malloc(ni * sizeof(unsigned int));
+        mesh_generate_circle(z->corners[0], circle_radius(z), verts, idx);
+    } else {
+        nv = mesh_vertex_count(SUBDIV);
+        ni = mesh_index_count(SUBDIV);
+        verts = malloc(nv * 4 * sizeof(float));
+        idx = malloc(ni * sizeof(unsigned int));
+        mesh_generate(z->corners, SUBDIV, verts, idx);
+    }
+
+    z->verts = verts;
+    z->ni = ni;
 
     glGenVertexArrays(1, &z->vao);
     glGenBuffers(1, &z->vbo);
@@ -151,6 +178,7 @@ static void zone_init_gl(Zone *z)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 }
 
 static void zone_load_media(Zone *z, const char *path, int zi)
@@ -184,12 +212,13 @@ static void zone_load_media(Zone *z, const char *path, int zi)
                  GL_RGB, GL_UNSIGNED_BYTE, z->tpat);
 }
 
-static int zone_add(const Vec2 c[4], const char *media, int zi)
+static int zone_add(const Vec2 c[4], const char *media, int zi, int type)
 {
     if (nzones >= MAX_ZONES) return active;
     Zone *z = &zones[nzones];
     memset(z, 0, sizeof(*z));
     memcpy(z->corners, c, sizeof(z->corners));
+    z->type = type;
     zone_init_gl(z);
     zone_load_media(z, media, zi);
     return nzones++;
@@ -218,11 +247,19 @@ static void zone_remove(int idx)
 
 static void zone_update_mesh(Zone *z)
 {
-    int nv = mesh_vertex_count(SUBDIV);
-    mesh_generate(z->corners, SUBDIV, z->verts, NULL);
-    glBindVertexArray(z->vao);
-    glBindBuffer(GL_ARRAY_BUFFER, z->vbo);
-    glBufferSubData(GL_ARRAY_BUFFER, 0, nv*4*sizeof(float), z->verts);
+    if (z->type == 1) {
+        int nv = mesh_circle_vertex_count();
+        mesh_generate_circle(z->corners[0], circle_radius(z), z->verts, NULL);
+        glBindVertexArray(z->vao);
+        glBindBuffer(GL_ARRAY_BUFFER, z->vbo);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, nv*4*sizeof(float), z->verts);
+    } else {
+        int nv = mesh_vertex_count(SUBDIV);
+        mesh_generate(z->corners, SUBDIV, z->verts, NULL);
+        glBindVertexArray(z->vao);
+        glBindBuffer(GL_ARRAY_BUFFER, z->vbo);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, nv*4*sizeof(float), z->verts);
+    }
 }
 
 /* ---- auto-save ---- */
@@ -233,6 +270,7 @@ static void do_autosave(void)
     for (int i = 0; i < nzones; i++) {
         memcpy(sc[i].corners, zones[i].corners, sizeof(sc[i].corners));
         strncpy(sc[i].media, zones[i].media, 511);
+        sc[i].type = zones[i].type;
     }
     config_save(session_path, sc, nzones);
     config_save(CFG_FILE, sc, nzones);
@@ -256,11 +294,13 @@ int main(int argc, char **argv)
     SDL_GetDisplayBounds(disp, &bounds);
 
     printf("projmap v3 — display %d (%dx%d)\n", disp, bounds.w, bounds.h);
-    printf("Tab/1-9=zone  N=uus  M=meedia  X=kustuta  S=salvesta  L=laadi  C=handles  R=reset  F=fullscreen  Q=exit\n");
+    printf("Tab/1-9=zone  N=uus ristkülik  R=uus ring  M=meedia\n");
+    printf("X=kustuta  S=salvesta  L=laadi  C=handles  F=fullscreen\n");
+    printf("SPACE=paus  Q=exit\n");
 
     SDL_Window *win = SDL_CreateWindow("projmap",
         bounds.x, bounds.y, bounds.w, bounds.h,
-        SDL_WINDOW_OPENGL);
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (!win) { fprintf(stderr, "win: %s\n", SDL_GetError()); return 1; }
     SDL_SetWindowFullscreen(win, SDL_WINDOW_FULLSCREEN_DESKTOP);
 
@@ -270,8 +310,6 @@ int main(int argc, char **argv)
     GLuint prog = mk_program(vert_src, frag_src);
     GLint u_mode  = glGetUniformLocation(prog, "mode");
     GLint u_color = glGetUniformLocation(prog, "color");
-
-    ni_global = mesh_index_count(SUBDIV);
 
     GLuint hvao, hvbo;
     glGenVertexArrays(1, &hvao);
@@ -284,7 +322,7 @@ int main(int argc, char **argv)
 
     if (loaded) {
         for (int i = 0; i < nconf; i++)
-            zone_add(conf[i].corners, conf[i].media, i);
+            zone_add(conf[i].corners, conf[i].media, i, conf[i].type);
         printf("Laaditud %d tsooni failist %s\n", nconf, CFG_FILE);
     } else if (argc > 1) {
         int n = argc - 1;
@@ -292,11 +330,11 @@ int main(int argc, char **argv)
             float x0 = -0.95f + i*(1.9f/n);
             float x1 = -0.95f + (i+1)*(1.9f/n);
             Vec2 c[4] = {{x0,0.95f},{x1,0.95f},{x1,-0.95f},{x0,-0.95f}};
-            zone_add(c, argv[i+1], i);
+            zone_add(c, argv[i+1], i, 0);
         }
     } else {
         Vec2 c[4] = {{-0.95f,0.95f},{0.95f,0.95f},{0.95f,-0.95f},{-0.95f,-0.95f}};
-        zone_add(c, NULL, 0);
+        zone_add(c, NULL, 0, 0);
     }
 
     /* session auto-save setup */
@@ -327,13 +365,19 @@ int main(int argc, char **argv)
         while (SDL_PollEvent(&ev)) {
             switch (ev.type) {
             case SDL_QUIT: running = 0; break;
+            case SDL_WINDOWEVENT:
+                if (ev.window.event == SDL_WINDOWEVENT_RESIZED ||
+                    ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
+                    SDL_GetWindowSize(win, &ww, &wh);
+                break;
             case SDL_KEYDOWN:
                 switch (ev.key.keysym.sym) {
                 case SDLK_q: case SDLK_ESCAPE: running = 0; break;
                 case SDLK_TAB:
                     if (nzones > 0) {
                         active = (active+1) % nzones;
-                        printf("Tsoon %d/%d %s\n", active+1, nzones,
+                        printf("Tsoon %d/%d %s%s\n", active+1, nzones,
+                               zones[active].type == 1 ? "(ring) " : "",
                                zones[active].media[0] ? zones[active].media : "(test)");
                     }
                     break;
@@ -343,9 +387,20 @@ int main(int argc, char **argv)
                         {-0.3f+off, 0.3f-off}, { 0.3f+off, 0.3f-off},
                         { 0.3f+off,-0.3f-off}, {-0.3f+off,-0.3f-off}
                     };
-                    active = zone_add(c, NULL, nzones);
+                    active = zone_add(c, NULL, nzones, 0);
                     dirty = 1;
-                    printf("Uus tsoon %d/%d\n", active+1, nzones);
+                    printf("Uus ristkülik %d/%d\n", active+1, nzones);
+                    } break;
+                case SDLK_r: {
+                    float off = nzones * 0.08f;
+                    Vec2 c[4] = {
+                        {0.0f+off, 0.0f-off},   /* center */
+                        {0.3f+off, 0.0f-off},   /* edge point (radius) */
+                        {0, 0}, {0, 0}
+                    };
+                    active = zone_add(c, NULL, nzones, 1);
+                    dirty = 1;
+                    printf("Uus ring %d/%d\n", active+1, nzones);
                     } break;
                 case SDLK_m:
                     if (nzones > 0) {
@@ -385,23 +440,13 @@ int main(int argc, char **argv)
                         dragging = -1;
                         for (int i = nzones-1; i >= 0; i--) zone_remove(i);
                         for (int i = 0; i < ln; i++)
-                            zone_add(lc[i].corners, lc[i].media, i);
+                            zone_add(lc[i].corners, lc[i].media, i, lc[i].type);
                         active = 0;
                         dirty = 1;
                         printf("Laaditud %d tsooni\n", ln);
                     }
                     } break;
                 case SDLK_c: show_handles = !show_handles; break;
-                case SDLK_r:
-                    if (nzones > 0) {
-                        zones[active].corners[0] = (Vec2){-0.95f, 0.95f};
-                        zones[active].corners[1] = (Vec2){ 0.95f, 0.95f};
-                        zones[active].corners[2] = (Vec2){ 0.95f,-0.95f};
-                        zones[active].corners[3] = (Vec2){-0.95f,-0.95f};
-                        zone_update_mesh(&zones[active]);
-                        dirty = 1;
-                    }
-                    break;
                 case SDLK_SPACE:
                     if (nzones > 0 && zones[active].vp) {
                         zones[active].paused = !zones[active].paused;
@@ -426,7 +471,8 @@ int main(int argc, char **argv)
                         int zi = ev.key.keysym.sym - SDLK_1;
                         if (zi < nzones) {
                             active = zi;
-                            printf("Tsoon %d/%d %s\n", active+1, nzones,
+                            printf("Tsoon %d/%d %s%s\n", active+1, nzones,
+                                   zones[active].type == 1 ? "(ring) " : "",
                                    zones[active].media[0] ? zones[active].media : "(test)");
                         }
                     }
@@ -449,9 +495,20 @@ int main(int argc, char **argv)
                 if (dragging >= 0 && active < nzones) {
                     float nx, ny;
                     mouse_ndc(ev.motion.x, ev.motion.y, ww, wh, &nx, &ny);
-                    zones[active].corners[dragging].x = nx;
-                    zones[active].corners[dragging].y = ny;
-                    zone_update_mesh(&zones[active]);
+                    Zone *z = &zones[active];
+                    if (z->type == 1 && dragging == 0) {
+                        /* circle: drag center, move edge point too */
+                        float dx = nx - z->corners[0].x;
+                        float dy = ny - z->corners[0].y;
+                        z->corners[0].x = nx;
+                        z->corners[0].y = ny;
+                        z->corners[1].x += dx;
+                        z->corners[1].y += dy;
+                    } else {
+                        z->corners[dragging].x = nx;
+                        z->corners[dragging].y = ny;
+                    }
+                    zone_update_mesh(z);
                     dirty = 1;
                 }
                 break;
@@ -491,7 +548,7 @@ int main(int argc, char **argv)
             glUniform1i(u_mode, 0);
             glBindTexture(GL_TEXTURE_2D, zones[i].tex);
             glBindVertexArray(zones[i].vao);
-            glDrawElements(GL_TRIANGLES, ni_global, GL_UNSIGNED_INT, 0);
+            glDrawElements(GL_TRIANGLES, zones[i].ni, GL_UNSIGNED_INT, 0);
         }
 
         /* overlays */
@@ -499,12 +556,6 @@ int main(int argc, char **argv)
             glUniform1i(u_mode, 1);
 
             for (int z = 0; z < nzones; z++) {
-                float bv[16];
-                for (int j = 0; j < 4; j++) {
-                    bv[j*4]   = zones[z].corners[j].x;
-                    bv[j*4+1] = zones[z].corners[j].y;
-                    bv[j*4+2] = 0; bv[j*4+3] = 0;
-                }
                 glUniform4f(u_color,
                     z==active ? 0.0f : 0.4f,
                     z==active ? 1.0f : 0.4f,
@@ -512,25 +563,55 @@ int main(int argc, char **argv)
 
                 glBindVertexArray(hvao);
                 glBindBuffer(GL_ARRAY_BUFFER, hvbo);
-                glBufferData(GL_ARRAY_BUFFER, sizeof(bv), bv, GL_DYNAMIC_DRAW);
-                glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4*sizeof(float), (void*)0);
-                glEnableVertexAttribArray(0);
-                glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4*sizeof(float), (void*)(2*sizeof(float)));
-                glEnableVertexAttribArray(1);
                 glLineWidth(z==active ? 2.0f : 1.0f);
-                glDrawArrays(GL_LINE_LOOP, 0, 4);
 
+                if (zones[z].type == 1) {
+                    /* circle outline */
+                    float cx = zones[z].corners[0].x;
+                    float cy = zones[z].corners[0].y;
+                    float r = circle_radius(&zones[z]);
+                    float cv[CIRCLE_SEGS * 4];
+                    for (int i = 0; i < CIRCLE_SEGS; i++) {
+                        float a = (float)i / CIRCLE_SEGS * 2.0f * (float)M_PI;
+                        cv[i*4+0] = cx + r * cosf(a);
+                        cv[i*4+1] = cy + r * sinf(a);
+                        cv[i*4+2] = 0; cv[i*4+3] = 0;
+                    }
+                    glBufferData(GL_ARRAY_BUFFER, sizeof(cv), cv, GL_DYNAMIC_DRAW);
+                    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4*sizeof(float), (void*)0);
+                    glEnableVertexAttribArray(0);
+                    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4*sizeof(float), (void*)(2*sizeof(float)));
+                    glEnableVertexAttribArray(1);
+                    glDrawArrays(GL_LINE_LOOP, 0, CIRCLE_SEGS);
+                } else {
+                    /* quad outline */
+                    float bv[16];
+                    for (int j = 0; j < 4; j++) {
+                        bv[j*4]   = zones[z].corners[j].x;
+                        bv[j*4+1] = zones[z].corners[j].y;
+                        bv[j*4+2] = 0; bv[j*4+3] = 0;
+                    }
+                    glBufferData(GL_ARRAY_BUFFER, sizeof(bv), bv, GL_DYNAMIC_DRAW);
+                    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4*sizeof(float), (void*)0);
+                    glEnableVertexAttribArray(0);
+                    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4*sizeof(float), (void*)(2*sizeof(float)));
+                    glEnableVertexAttribArray(1);
+                    glDrawArrays(GL_LINE_LOOP, 0, 4);
+                }
+
+                /* handles */
                 if (z == active) {
                     float hs = HANDLE_SZ;
-                    for (int i = 0; i < 4; i++) {
-                        float cx = zones[z].corners[i].x;
-                        float cy = zones[z].corners[i].y;
+                    int nhandles = (zones[z].type == 1) ? 2 : 4;
+                    for (int i = 0; i < nhandles; i++) {
+                        float hx = zones[z].corners[i].x;
+                        float hy = zones[z].corners[i].y;
                         glUniform4f(u_color,
                             1.0f, i==dragging ? 0.3f : 1.0f,
                             i==dragging ? 0.3f : 1.0f, 1.0f);
                         float hv[] = {
-                            cx-hs,cy-hs,0,0, cx+hs,cy-hs,0,0, cx+hs,cy+hs,0,0,
-                            cx-hs,cy-hs,0,0, cx+hs,cy+hs,0,0, cx-hs,cy+hs,0,0,
+                            hx-hs,hy-hs,0,0, hx+hs,hy-hs,0,0, hx+hs,hy+hs,0,0,
+                            hx-hs,hy-hs,0,0, hx+hs,hy+hs,0,0, hx-hs,hy+hs,0,0,
                         };
                         glBufferData(GL_ARRAY_BUFFER, sizeof(hv), hv, GL_DYNAMIC_DRAW);
                         glDrawArrays(GL_TRIANGLES, 0, 6);

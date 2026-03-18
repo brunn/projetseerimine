@@ -1,5 +1,7 @@
 #include "mesh.h"
+#include <math.h>
 
+/* ---- quad mesh ---- */
 void mesh_generate(const Vec2 c[4], int s, float *v, unsigned int *idx)
 {
     int cols = s + 1;
@@ -29,3 +31,36 @@ void mesh_generate(const Vec2 c[4], int s, float *v, unsigned int *idx)
 
 int mesh_vertex_count(int s) { return (s+1)*(s+1); }
 int mesh_index_count(int s)  { return s*s*6; }
+
+/* ---- circle mesh ---- */
+void mesh_generate_circle(Vec2 center, float radius, float *v, unsigned int *idx)
+{
+    /* vertex 0: center */
+    v[0] = center.x;
+    v[1] = center.y;
+    v[2] = 0.5f;
+    v[3] = 0.5f;
+
+    /* vertices 1..CIRCLE_SEGS: edge ring */
+    for (int i = 0; i < CIRCLE_SEGS; i++) {
+        float a = (float)i / CIRCLE_SEGS * 2.0f * (float)M_PI;
+        float cs = cosf(a), sn = sinf(a);
+        int k = (i + 1) * 4;
+        v[k+0] = center.x + radius * cs;
+        v[k+1] = center.y + radius * sn;
+        v[k+2] = 0.5f + 0.5f * cs;
+        v[k+3] = 0.5f - 0.5f * sn;  /* flip Y for texture */
+    }
+
+    if (!idx) return;
+    /* triangle fan */
+    for (int i = 0; i < CIRCLE_SEGS; i++) {
+        int n = i * 3;
+        idx[n+0] = 0;
+        idx[n+1] = i + 1;
+        idx[n+2] = (i + 1 < CIRCLE_SEGS) ? i + 2 : 1;
+    }
+}
+
+int mesh_circle_vertex_count(void) { return CIRCLE_SEGS + 1; }
+int mesh_circle_index_count(void)  { return CIRCLE_SEGS * 3; }
