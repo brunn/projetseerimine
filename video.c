@@ -57,6 +57,8 @@ VideoPlayer *video_open(const char *path)
             scale = (double)MAX_DECODE_H / vp->h;
         vp->w = (int)(vp->src_w * scale) & ~1;  /* paaris arv */
         vp->h = (int)(vp->src_h * scale) & ~1;
+        if (vp->w < 2) vp->w = 2;
+        if (vp->h < 2) vp->h = 2;
     }
 
     vp->sws = sws_getContext(vp->src_w, vp->src_h, vp->dec->pix_fmt,

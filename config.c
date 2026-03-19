@@ -32,6 +32,7 @@ int config_load(const char *path, ZoneConf *z, int *n)
         if (fgets(line, sizeof(line), f)) {
             line[strcspn(line, "\r\n")] = 0;
             strncpy(z[*n].media, line, 511);
+            z[*n].media[511] = '\0';
         }
         (*n)++;
     }

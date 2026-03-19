@@ -144,16 +144,21 @@ static void zone_init_gl(Zone *z)
     if (z->type == 1) {
         nv = mesh_circle_vertex_count();
         ni = mesh_circle_index_count();
-        verts = malloc(nv * 4 * sizeof(float));
-        idx = malloc(ni * sizeof(unsigned int));
-        mesh_generate_circle(z->corners[0], circle_radius(z), verts, idx);
     } else {
         nv = mesh_vertex_count(SUBDIV);
         ni = mesh_index_count(SUBDIV);
-        verts = malloc(nv * 4 * sizeof(float));
-        idx = malloc(ni * sizeof(unsigned int));
-        mesh_generate(z->corners, SUBDIV, verts, idx);
     }
+    verts = malloc(nv * 4 * sizeof(float));
+    idx = malloc(ni * sizeof(unsigned int));
+    if (!verts || !idx) {
+        free(verts); free(idx);
+        fprintf(stderr, "malloc fail zone_init_gl\n");
+        return;
+    }
+    if (z->type == 1)
+        mesh_generate_circle(z->corners[0], circle_radius(z), verts, idx);
+    else
+        mesh_generate(z->corners, SUBDIV, verts, idx);
 
     z->verts = verts;
     z->ni = ni;
@@ -340,6 +345,7 @@ int main(int argc, char **argv)
     /* session auto-save setup */
     {
         const char *home = getenv("HOME");
+        if (!home) home = "/tmp";
         char dir[512];
         snprintf(dir, sizeof(dir), "%s/Dokumendid/portiaz_projektsioonid", home);
         mkdir(dir, 0755);
