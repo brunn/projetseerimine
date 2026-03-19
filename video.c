@@ -5,6 +5,9 @@
 #include <libavutil/imgutils.h>
 #include <stdlib.h>
 
+#define MAX_DECODE_W 1920
+#define MAX_DECODE_H 1080
+
 struct VideoPlayer {
     AVFormatContext *fmt;
     AVCodecContext  *dec;
@@ -12,7 +15,8 @@ struct VideoPlayer {
     AVFrame  *frame, *rgb;
     AVPacket *pkt;
     int       stream;
-    int       w, h;
+    int       src_w, src_h;   /* algne resolutsioon */
+    int       w, h;           /* väljund (skaleeritud) */
     uint8_t  *data;
     double    fps;
 };
@@ -31,14 +35,31 @@ VideoPlayer *video_open(const char *path)
 
     vp->dec = avcodec_alloc_context3(codec);
     avcodec_parameters_to_context(vp->dec, vp->fmt->streams[vp->stream]->codecpar);
+
+    /* piira dekoodri lõimede arvu et ei sööks kogu CPU-d */
+    vp->dec->thread_count = 2;
+
     if (avcodec_open2(vp->dec, codec, NULL) < 0) goto fail;
 
-    vp->w = vp->dec->width;
-    vp->h = vp->dec->height;
+    vp->src_w = vp->dec->width;
+    vp->src_h = vp->dec->height;
     vp->fps = av_q2d(vp->fmt->streams[vp->stream]->avg_frame_rate);
     if (vp->fps <= 0) vp->fps = 25.0;
 
-    vp->sws = sws_getContext(vp->w, vp->h, vp->dec->pix_fmt,
+    /* skaleeri alla kui video on suurem kui MAX */
+    vp->w = vp->src_w;
+    vp->h = vp->src_h;
+    if (vp->w > MAX_DECODE_W || vp->h > MAX_DECODE_H) {
+        double scale = 1.0;
+        if (vp->w > MAX_DECODE_W)
+            scale = (double)MAX_DECODE_W / vp->w;
+        if (vp->h * scale > MAX_DECODE_H)
+            scale = (double)MAX_DECODE_H / vp->h;
+        vp->w = (int)(vp->src_w * scale) & ~1;  /* paaris arv */
+        vp->h = (int)(vp->src_h * scale) & ~1;
+    }
+
+    vp->sws = sws_getContext(vp->src_w, vp->src_h, vp->dec->pix_fmt,
                              vp->w, vp->h, AV_PIX_FMT_RGB24,
                              SWS_BILINEAR, NULL, NULL, NULL);
     if (!vp->sws) goto fail;
@@ -51,6 +72,10 @@ VideoPlayer *video_open(const char *path)
     vp->data = malloc(size + 128);  /* extra padding for SIMD overrun */
     av_image_fill_arrays(vp->rgb->data, vp->rgb->linesize, vp->data,
                          AV_PIX_FMT_RGB24, vp->w, vp->h, 1);
+
+    if (vp->w != vp->src_w || vp->h != vp->src_h)
+        printf("  skaleeritud %dx%d -> %dx%d\n", vp->src_w, vp->src_h, vp->w, vp->h);
+
     return vp;
 fail:
     video_close(vp);
@@ -63,8 +88,9 @@ int video_decode_frame(VideoPlayer *vp)
         int ret = avcodec_receive_frame(vp->dec, vp->frame);
         if (ret == 0) {
             sws_scale(vp->sws, (const uint8_t *const *)vp->frame->data,
-                      vp->frame->linesize, 0, vp->h,
+                      vp->frame->linesize, 0, vp->src_h,
                       vp->rgb->data, vp->rgb->linesize);
+            av_frame_unref(vp->frame);  /* vabasta dekooder-viide kohe */
             return 1;
         }
         if (ret == AVERROR_EOF) return 0;
@@ -79,6 +105,16 @@ int video_decode_frame(VideoPlayer *vp)
         av_packet_unref(vp->pkt);
     }
     return 0;
+}
+
+/* jäta kaadreid vahele kuni jõuab ajaga järele */
+int video_skip_frames(VideoPlayer *vp, int count)
+{
+    for (int i = 0; i < count; i++) {
+        if (!video_decode_frame(vp))
+            return 0;
+    }
+    return 1;
 }
 
 uint8_t *video_rgb_data(VideoPlayer *vp) { return vp->data; }

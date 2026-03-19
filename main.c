@@ -359,6 +359,8 @@ int main(int argc, char **argv)
     int ww, wh;
     SDL_GetWindowSize(win, &ww, &wh);
     int dragging = -1, running = 1;
+    int ctrl_drag = 0;        /* Ctrl+hiir liigutab kogu elementi */
+    float drag_ox, drag_oy;   /* eelmine hiire positsioon ctrl-drag jaoks */
 
     while (running) {
         SDL_Event ev;
@@ -483,16 +485,41 @@ int main(int argc, char **argv)
                 if (ev.button.button == SDL_BUTTON_LEFT && show_handles) {
                     float nx, ny;
                     mouse_ndc(ev.button.x, ev.button.y, ww, wh, &nx, &ny);
-                    int hit_zone = -1;
-                    dragging = find_nearest_handle(nx, ny, &hit_zone);
-                    if (hit_zone >= 0) active = hit_zone;
+                    if (SDL_GetModState() & KMOD_CTRL && active < nzones) {
+                        /* Ctrl+klikk = liiguta kogu aktiivset elementi */
+                        ctrl_drag = 1;
+                        drag_ox = nx;
+                        drag_oy = ny;
+                    } else {
+                        ctrl_drag = 0;
+                        int hit_zone = -1;
+                        dragging = find_nearest_handle(nx, ny, &hit_zone);
+                        if (hit_zone >= 0) active = hit_zone;
+                    }
                 }
                 break;
             case SDL_MOUSEBUTTONUP:
                 dragging = -1;
+                ctrl_drag = 0;
                 break;
             case SDL_MOUSEMOTION:
-                if (dragging >= 0 && active < nzones) {
+                if (ctrl_drag && active < nzones) {
+                    /* Ctrl+drag: liiguta kõik nurgad korraga */
+                    float nx, ny;
+                    mouse_ndc(ev.motion.x, ev.motion.y, ww, wh, &nx, &ny);
+                    float dx = nx - drag_ox;
+                    float dy = ny - drag_oy;
+                    Zone *z = &zones[active];
+                    int nhandles = (z->type == 1) ? 2 : 4;
+                    for (int i = 0; i < nhandles; i++) {
+                        z->corners[i].x += dx;
+                        z->corners[i].y += dy;
+                    }
+                    zone_update_mesh(z);
+                    dirty = 1;
+                    drag_ox = nx;
+                    drag_oy = ny;
+                } else if (dragging >= 0 && active < nzones) {
                     float nx, ny;
                     mouse_ndc(ev.motion.x, ev.motion.y, ww, wh, &nx, &ny);
                     Zone *z = &zones[active];
@@ -527,6 +554,13 @@ int main(int argc, char **argv)
         for (int i = 0; i < nzones; i++) {
             Zone *z = &zones[i];
             if (z->vp && !z->paused && now - z->last_frame >= (Uint32)z->frame_ms) {
+                /* mitu kaadrit on maha jäänud? */
+                int behind = (int)((now - z->last_frame) / z->frame_ms);
+                /* jäta vahepealsed kaadrid vahele (max 8) */
+                if (behind > 1) {
+                    int skip = (behind > 8) ? 8 : behind - 1;
+                    video_skip_frames(z->vp, skip);
+                }
                 if (!video_decode_frame(z->vp)) {
                     video_rewind(z->vp);
                     video_decode_frame(z->vp);

@@ -7,6 +7,7 @@ typedef struct VideoPlayer VideoPlayer;
 
 VideoPlayer *video_open(const char *path);
 int          video_decode_frame(VideoPlayer *vp);
+int          video_skip_frames(VideoPlayer *vp, int count);
 uint8_t     *video_rgb_data(VideoPlayer *vp);
 int          video_width(VideoPlayer *vp);
 int          video_height(VideoPlayer *vp);
