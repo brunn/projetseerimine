@@ -1,0 +1,10 @@
+### hostname: kasutaja-ThinkPad-X395
+### xrandr-connected
+eDP connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 294mm x 165mm
+HDMI-A-0 connected 1920x1080+1920+0 (normal left inverted right x axis y axis) 698mm x 392mm
+### ekraanid.cfg
+# CAT-ADMIN ekraani-rollid — loeb cat-admin, cat-tv, cat-map
+DESKTOP_OUT=eDP
+TV_OUT=HDMI-A-0
+PROJ_OUT=
+MODE=toolaud

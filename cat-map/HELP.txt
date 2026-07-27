@@ -1,0 +1,105 @@
+╔══════════════════════════════════════════════════════════════╗
+║                    PROJMAP v3.1 — HELP                       ║
+║          Multi-zone Projection Mapping lavakujunduseks        ║
+╚══════════════════════════════════════════════════════════════╝
+
+Viimati uuendatud: 2026-03-16
+
+═══════════════════════════════════════════════════
+  ÜLEVAADE
+═══════════════════════════════════════════════════
+
+Projmap on otse-HDMI projection mapping tööriist. Renderdab videod
+ja pildid otse ühendatud projektorile/ekraanile. Iga tsoon on
+sõltumatult kalibreeritav nelja nurga lohistamisega.
+
+  Projektor:   Sanyo PLC-XU305A (1024x768, HDMI-A-0)
+  Väljund:     Otse HDMI kaudu (teine ekraan)
+  Max tsoonid: 16
+  Formaat:     MP4, MKV, WebM, AVI, MOV, GIF, JPG, PNG, BMP, TIFF
+
+═══════════════════════════════════════════════════
+  KÄIVITAMINE
+═══════════════════════════════════════════════════
+
+  Menüü:     Rakendused → Heli ja video → Projmap
+  Terminal:  projmap
+             projmap video1.mp4 video2.mp4    (mitu tsooni korraga)
+  Asukoht:   ~/projmap/
+
+═══════════════════════════════════════════════════
+  KLAVIATUUR
+═══════════════════════════════════════════════════
+
+  TSOONID
+  ───────
+  N         Uus tsoon (test pattern)
+  X / Del   Kustuta aktiivne tsoon
+  Tab       Järgmine tsoon
+  1-9       Vali tsoon numbri järgi
+
+  MEEDIA
+  ──────
+  M         Vali meediafail (zenity dialoog)
+  Space     Paus / Play (aktiivne tsoon)
+
+  KALIBREERIMINE
+  ──────────────
+  Hiir      Lohista nurki (4 nurka, bilineaarne warp)
+  R         Reset aktiivse tsooni nurgad algasendisse
+  C         Näita/peida käepidemed (handles + ääred)
+
+  SALVESTAMINE
+  ────────────
+  S         Salvesta (projmap.cfg + seanss)
+  L         Laadi viimane salvest
+            Autosave iga 3 sekundit
+
+  EKRAAN
+  ──────
+  F         Täisekraan ↔ aknarežiim
+  Q / Esc   Välju
+
+═══════════════════════════════════════════════════
+  CONFIG FAIL
+═══════════════════════════════════════════════════
+
+  Tööfail:   ~/projmap/projmap.cfg
+  Seansid:   ~/Dokumendid/portiaz_projektsioonid/YYYY-MM-DD_HH-MM-SS.cfg
+
+  Formaat (tekstipõhine):
+    zone
+    x0 y0 x1 y1 x2 y2 x3 y3
+    /tee/meedia/failini.mp4
+
+═══════════════════════════════════════════════════
+  ARHITEKTUUR
+═══════════════════════════════════════════════════
+
+  main.c     SDL2 aken + OpenGL renderdamine + UI eventid + tsoonide haldus
+  mesh.c     Bilineaarne 32×32 mesh genereerimine (keystone/warp korrektsioon)
+  video.c    FFmpeg video dekodeerimine (iga tsoon sõltumatu mängija)
+  config.c   Konfiguratsioon salvestamine/laadimine
+
+  Teegid:    SDL2, OpenGL 3.3 core, libavformat, libavcodec, libswscale, libavutil
+  Ehitus:    cd ~/projmap && make
+
+═══════════════════════════════════════════════════
+  NÄPUNÄITED
+═══════════════════════════════════════════════════
+
+  • Projmap otsib teist ekraani automaatselt — kui projektor on ühendatud,
+    avaneb seal; muidu esimesel ekraanil.
+  • Iga tsoon mängib oma tempoga (FPS video failist).
+  • GIF ja PNG failid töötavad ka — ühekaadriline "video".
+  • Kui meedia puudub, näitab tsoon värvilist testmustrit.
+  • Konfig salvestatakse automaatselt — äkiline sulgemine ei kaota tööd.
+  • Seanss-fail luuakse igal käivitamisel — saab tagasi minna.
+
+═══════════════════════════════════════════════════
+  VT KA
+═══════════════════════════════════════════════════
+
+  Acer Mapping    ~/acer-mapping/HELP.txt   (Fire Stick võrgupõhine versioon)
+  LG TV DLNA      ~/lgtv-project/            (teleka juhtimine)
+  Kasutusjuhend   ~/projmap/doc/KASUTUSJUHEND.md

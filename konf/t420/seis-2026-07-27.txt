@@ -1,0 +1,26 @@
+### hostname: t420
+### xrandr-connected (EDID mm = rolli tõe-allikas)
+LVDS-1 connected primary 1366x768+0+0 (normal left inverted right x axis y axis) 309mm x 173mm
+HDMI-1 connected 1920x1080+1366+0 (normal left inverted right x axis y axis) 1210mm x 680mm
+### ekraanid.cfg
+# CAT-ADMIN rollid
+DESKTOP_OUT=LVDS-1
+TV_OUT=HDMI-1
+PROJ_OUT=
+MODE=toolaud
+### autostart
+at-spi-dbus-bus.desktop
+cat-vaht8.desktop.disabled
+gnome-flashback-screensaver.desktop
+gnome-screensaver.desktop
+gnome-settings-daemon.desktop
+gsettings-data-convert.desktop
+im-launch.desktop
+nautilus-autostart.desktop
+nautilus.desktop
+polkit-gnome-authentication-agent-1.desktop
+portiaz-ekraan.desktop
+pulseaudio.desktop
+user-dirs-update-gtk.desktop
+vnc-server.desktop
+### show-appid jooksmas: tv=1 map=0

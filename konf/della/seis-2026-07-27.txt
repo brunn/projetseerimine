@@ -1,0 +1,16 @@
+### hostname: Kasutaja
+### xrandr-connected (EDID mm = rolli tõe-allikas)
+eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 309mm x 174mm
+DVI-I-2-2 connected 1024x768+3840+0 (normal left inverted right x axis y axis) 0mm x 0mm
+DVI-I-1-1 connected 1920x1080+1920+0 (normal left inverted right x axis y axis) 698mm x 392mm
+### ekraanid.cfg
+# CAT-ADMIN ekraani-rollid — loeb cat-admin, cat-tv, cat-map
+DESKTOP_OUT=eDP-1
+TV_OUT=DVI-I-1-1
+PROJ_OUT=DVI-I-2-2
+MODE=toolaud
+### autostart
+cat-ekraan-vahi.desktop.disabled
+cat-vaht8.desktop.disabled
+portiaz-projektor.desktop.disabled
+### show-appid jooksmas: tv=1 map=1

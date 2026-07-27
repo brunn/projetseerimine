@@ -1,0 +1,14 @@
+### hostname: MSI
+### xrandr-connected (EDID mm = rolli tõe-allikas)
+eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 344mm x 194mm
+HDMI-2 connected 1920x1080+1920+0 (normal left inverted right x axis y axis) 698mm x 392mm
+### ekraanid.cfg
+# CAT-ADMIN ekraani-rollid — loeb cat-admin, cat-tv, cat-map
+DESKTOP_OUT=eDP-1
+TV_OUT=HDMI-2
+PROJ_OUT=
+MODE=toolaud
+### autostart
+cat-ekraan-vahi.desktop.disabled
+cat-vaht8.desktop.disabled
+### show-appid jooksmas: tv=1 map=0

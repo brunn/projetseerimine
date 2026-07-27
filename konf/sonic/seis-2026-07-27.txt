@@ -1,0 +1,17 @@
+### hostname: eimari-lappar
+### xrandr-connected (EDID mm = rolli tõe-allikas)
+eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 344mm x 193mm
+### ekraanid.cfg
+# CAT-ADMIN ekraani-rollid — loeb cat-admin, cat-tv, cat-map
+DESKTOP_OUT=eDP-1
+TV_OUT=HDMI-1
+PROJ_OUT=
+MODE=maping
+### autostart
+cat-ekraan-vahi.desktop.disabled
+cat-vaht8.desktop.disabled
+im-launch.desktop
+numlockx.desktop
+slack.desktop
+tmw-dashboard.desktop
+### show-appid jooksmas: tv=0 map=0

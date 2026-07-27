@@ -1,0 +1,394 @@
+#!/usr/bin/env bash
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║  CAT-ADMIN — Portiaz Show ekraani- ja pargi-haldus                    ║
+# ║  Ring 2. Teenib CAT-TV + CAT-MAP süsteemi.                            ║
+# ║                                                                       ║
+# ║  Menüü (nooled + ENTER + ESC, DOS-stiilis):                          ║
+# ║   • Aktiveeri maping / Töölaud  (peegeldus mappimiseks ⇄ eraldi)      ║
+# ║   • Staatus  (show-võrk + määra peaarvuti kogu pargile)               ║
+# ║   • Show paneel  (show_admin2.html → sulgeb end)                      ║
+# ║   • Simulatsiooni paneel  (localhost/catsim → laeb end maha)          ║
+# ║   • Välju  (ESC)                                                      ║
+# ║                                                                       ║
+# ║  Rollid salvestatakse ~/.config/cat-admin/ekraanid.cfg — CAT-TV ja   ║
+# ║  CAT-MAP loevad sama faili → auto-tuvastus ei eksi enam.              ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+set -u
+export DISPLAY="${DISPLAY:-:0}"
+
+CFG_DIR="$HOME/.config/cat-admin"
+CFG="$CFG_DIR/ekraanid.cfg"
+mkdir -p "$CFG_DIR"
+
+# ── Pargi-tabel: nimi  TS-IP  ssh-kasutaja ────────────────────────────────
+# AINUS tõe-allikas cat-adminile. Uue masina lisamisel uuenda siin.
+PARK=(
+  "x395  100.64.90.40   kasutaja"
+  "m5    100.103.33.3   brunn"
+  "m7    100.86.222.1   kasutaja"
+  "t420  100.67.36.111  brunn"
+  "dellv 100.74.185.19  kasutaja"
+  "sonic 100.103.0.51   user"
+  "della 100.88.143.78  kasutaja"
+  "dellb 100.74.207.51  kasutaja"
+  "msi   100.66.154.114 user"
+  "e31   100.76.35.125  kasutaja"
+  "dells 100.105.63.107 kasutaja"
+)
+MESH_KEY="$HOME/.ssh/cat_map_ed25519"
+
+# ── Värvid ────────────────────────────────────────────────────────────────
+R=$'\e[0m'; B=$'\e[1m'; DIM=$'\e[2m'
+ROH=$'\e[32m'; PUN=$'\e[31m'; KOL=$'\e[33m'; TYR=$'\e[36m'; HALL=$'\e[90m'
+
+# ── Abifunktsioonid ───────────────────────────────────────────────────────
+
+# Kõik ühendatud outputid: "NIMI WxH+X+Y primary|-"
+connected_outputs() {
+  xrandr 2>/dev/null | awk '
+    /[^ ]+ connected/ {
+      nm=$1; pri=(index($0," primary ")>0)?"primary":"-"
+      geo="?"
+      if (match($0,/[0-9]+x[0-9]+\+[0-9-]+\+[0-9-]+/)) geo=substr($0,RSTART,RLENGTH)
+      print nm, geo, pri
+    }'
+}
+
+# Outputi praegune/eelistatud mood (WxH)
+out_mode() {
+  xrandr 2>/dev/null | awk -v o="$1" '
+    $1==o {f=1; next}
+    /[^ ]+ (dis)?connected/ {f=0}
+    f && /^[ \t]+[0-9]+x[0-9]+/ {gsub(/^[ \t]+/,""); split($1,a," "); print a[1]; exit}'
+}
+
+# Sülearvuti-ekraan kui olemas (eDP/LVDS/DSI)
+leia_built_in() {
+  connected_outputs | awk '$1 ~ /^(eDP|LVDS|DSI)/ {print $1; exit}'
+}
+
+# Praegune primary
+leia_primary() {
+  connected_outputs | awk '$3=="primary" {print $1; exit}'
+}
+
+load_cfg() { DESKTOP_OUT=""; TV_OUT=""; PROJ_OUT=""; MODE="toolaud"; [ -f "$CFG" ] && . "$CFG"; }
+
+save_cfg() {
+  { echo "# CAT-ADMIN ekraani-rollid — loeb cat-admin, cat-tv, cat-map"
+    echo "DESKTOP_OUT=$DESKTOP_OUT"
+    echo "TV_OUT=$TV_OUT"
+    echo "PROJ_OUT=$PROJ_OUT"
+    echo "MODE=$MODE"
+  } > "$CFG"
+}
+
+# Kui rolle pole määratud, paku mõistlik vaikeväärtus
+auto_rollid() {
+  load_cfg
+  local bi pr outs
+  bi=$(leia_built_in); pr=$(leia_primary)
+  mapfile -t outs < <(connected_outputs | awk '{print $1}')
+  [ -z "$DESKTOP_OUT" ] && DESKTOP_OUT="${bi:-$pr}"
+  if [ -z "$TV_OUT" ]; then
+    for o in "${outs[@]}"; do [ "$o" != "$DESKTOP_OUT" ] && { TV_OUT="$o"; break; }; done
+  fi
+}
+
+# Nime leidmine TS-IP järgi
+nimi_ip_jargi() {
+  local ip="$1" rida
+  for rida in "${PARK[@]}"; do
+    set -- $rida; [ "$2" = "$ip" ] && { echo "$1"; return; }
+  done
+  echo "$ip"
+}
+
+# Kas see masin olen mina (lokaalne)?
+oma_ip() { tailscale ip -4 2>/dev/null | head -1; }
+
+# ── 1) PEEGELDA KÕIK TÖÖLAUAKS ────────────────────────────────────────────
+tegevus_peegelda() {
+  auto_rollid
+  local prim="${DESKTOP_OUT:-$(leia_primary)}"
+  echo "${B}Peegeldan kõik ekraanid töölauaks (clone)...${R}"
+  echo "${DIM}Ankur: $prim — kõik teised näitavad sama pilti.${R}"
+  local cmd="xrandr --output $prim --primary --auto --pos 0x0"
+  local o
+  for o in $(connected_outputs | awk '{print $1}'); do
+    [ "$o" = "$prim" ] && continue
+    cmd+=" --output $o --same-as $prim --auto"
+  done
+  echo "${HALL}$cmd${R}"
+  eval "$cmd" && echo "${ROH}✓ Peegeldatud. Projektori/TV pilt on nüüd su laua ekraanil — mappi ja välju.${R}" \
+             || echo "${PUN}✗ xrandr tõrge${R}"
+}
+
+# ── 2) VAIKIMISI TÖÖLAUD ──────────────────────────────────────────────────
+tegevus_vaikimisi() {
+  auto_rollid
+  if [ -z "$DESKTOP_OUT" ]; then echo "${PUN}Töölaua-ekraan määramata — vali kõigepealt rollid (3).${R}"; return; fi
+  echo "${B}Taastan vaikimisi: töölaud ($DESKTOP_OUT) ette, ülejäänud kõrvale.${R}"
+  local cmd="xrandr --output $DESKTOP_OUT --primary --auto --pos 0x0"
+  local anchor="$DESKTOP_OUT"
+  if [ -n "$TV_OUT" ] && [ "$TV_OUT" != "$DESKTOP_OUT" ]; then
+    cmd+=" --output $TV_OUT --auto --right-of $anchor"; anchor="$TV_OUT"
+  fi
+  if [ -n "$PROJ_OUT" ] && [ "$PROJ_OUT" != "$DESKTOP_OUT" ] && [ "$PROJ_OUT" != "$TV_OUT" ]; then
+    cmd+=" --output $PROJ_OUT --auto --right-of $anchor"
+  fi
+  # ülejäänud ühendatud outputid samuti ahelasse (et clone'ist välja tulla)
+  local o
+  for o in $(connected_outputs | awk '{print $1}'); do
+    case "$o" in "$DESKTOP_OUT"|"$TV_OUT"|"$PROJ_OUT") continue;; esac
+    cmd+=" --output $o --auto --right-of $anchor"; anchor="$o"
+  done
+  echo "${HALL}$cmd${R}"
+  eval "$cmd" && echo "${ROH}✓ Vaikimisi paigutus. Töölaud ($DESKTOP_OUT) ees, show-ekraanid kõrval.${R}" \
+             || echo "${PUN}✗ xrandr tõrge${R}"
+}
+
+# ── 3) MÄÄRA ROLLID ───────────────────────────────────────────────────────
+tegevus_rollid() {
+  load_cfg
+  mapfile -t outs < <(connected_outputs)
+  echo "${B}Ühendatud ekraanid:${R}"
+  local i=1
+  for rida in "${outs[@]}"; do
+    set -- $rida
+    printf "  ${TYR}%d${R}) %-12s %s %s\n" "$i" "$1" "$2" "${3/primary/${KOL}[primary]${R}}"
+    i=$((i+1))
+  done
+  echo
+  echo "Praegu: töölaud=${KOL}${DESKTOP_OUT:-?}${R}  TV=${KOL}${TV_OUT:-?}${R}  projektor=${KOL}${PROJ_OUT:-–}${R}"
+  echo
+  _vali() {
+    local prompt="$1" var="$2" n
+    read -rp "$prompt (number, tühi=jäta vahele): " n
+    [ -z "$n" ] && return
+    local sel; sel=$(echo "${outs[$((n-1))]}" | awk '{print $1}')
+    [ -n "$sel" ] && printf -v "$var" '%s' "$sel"
+  }
+  _vali "Kumb ekraan on TÖÖLAUD" DESKTOP_OUT
+  _vali "Kumb ekraan on TV"      TV_OUT
+  _vali "Kumb ekraan on PROJEKTOR (kui on)" PROJ_OUT
+  save_cfg
+  echo "${ROH}✓ Salvestatud → $CFG${R}"
+  echo "${DIM}CAT-TV läheb nüüd $TV_OUT peale, CAT-MAP $PROJ_OUT peale (kui määratud).${R}"
+}
+
+# ── 4) PARGI STAATUS ──────────────────────────────────────────────────────
+PROBE='
+ttv=$(pgrep -x cat-tv >/dev/null 2>&1 && echo TV || echo --);
+tmap=$(pgrep -x cat-map >/dev/null 2>&1 && echo MAP || echo ---);
+pea=$(grep -hs TSIP "$HOME/.config/cat-tv/peaarvuti.cfg" "$HOME/.config/cat-map/peaarvuti.cfg" 2>/dev/null | head -1 | cut -d= -f2);
+cfg=/var/www/html/show/show_config.json;
+akt=$(grep -os "\"kontsept_aktiivne\"[^,]*" $cfg 2>/dev/null | grep -os "true\|false");
+ts=$(grep -os "\"alusta_ts\"[: ]*[0-9]*" $cfg 2>/dev/null | grep -os "[0-9]*");
+cm=$(du -sm "$HOME/Videod/CATMAP" 2>/dev/null | cut -f1);
+vaba=$(df -Pm "$HOME" 2>/dev/null | awk "NR==2{print \$4}");
+echo "${ttv}|${tmap}|${pea}|${akt:-?}|${ts:-null}|${cm:-?}|${vaba:-?}"
+'
+tegevus_park() {
+  echo "${B}Portiaz park — show-võrgu staatus${R}   ${DIM}($(date +%H:%M:%S))${R}"
+  printf "${DIM}%-7s %-7s %-4s %-4s %-8s %-8s %-9s %-9s${R}\n" "MASIN" "OLEK" "TV" "MAP" "KUULAB" "SHOW" "CATMAP" "VABA"
+  printf "${HALL}%s${R}\n" "──────────────────────────────────────────────────────────────────"
+  local myip; myip=$(oma_ip)
+  local rida nimi ip user out
+  for rida in "${PARK[@]}"; do
+    set -- $rida; nimi="$1"; ip="$2"; user="$3"
+    if [ "$ip" = "$myip" ]; then
+      out=$(bash -c "$PROBE" 2>/dev/null)
+    else
+      out=$(timeout 7 ssh -o ConnectTimeout=4 -o BatchMode=yes -o StrictHostKeyChecking=no \
+              -i "$MESH_KEY" "$user@$ip" "$PROBE" 2>/dev/null)
+    fi
+    if [ -z "$out" ]; then
+      printf "%-7s ${PUN}%-7s${R} %-4s %-4s %-8s %-8s %-9s %-9s\n" "$nimi" "offline" "-" "-" "-" "-" "-" "-"
+      continue
+    fi
+    IFS='|' read -r ttv tmap pea akt ts cm vaba <<<"$out"
+    local peanimi="–"; [ -n "$pea" ] && peanimi=$(nimi_ip_jargi "$pea")
+    local tv_c="$HALL"; [ "$ttv" = "TV" ] && tv_c="$ROH"
+    local map_c="$HALL"; [ "$tmap" = "MAP" ] && map_c="$ROH"
+    local show="seisab"; local sc="$HALL"
+    if [ "$akt" = "true" ] && [ "$ts" != "null" ] && [ "$ts" != "0" ]; then show="AKTIIVNE"; sc="$ROH"; fi
+    # vaba ketas: punane kui < 1000 MB, kollane < 5000, muidu roheline
+    local vc="$ROH"; [ "$vaba" != "?" ] && { [ "$vaba" -lt 5000 ] 2>/dev/null && vc="$KOL"; [ "$vaba" -lt 1000 ] 2>/dev/null && vc="$PUN"; }
+    printf "%-7s ${ROH}%-7s${R} ${tv_c}%-4s${R} ${map_c}%-4s${R} ${TYR}%-8s${R} ${sc}%-8s${R} %-9s ${vc}%-9s${R}\n" \
+      "$nimi" "online" "$ttv" "$tmap" "$peanimi" "$show" "${cm}M" "${vaba}M"
+  done
+  echo "${HALL}──────────────────────────────────────────────────────────────────${R}"
+  echo "${DIM}TV/MAP=protsess · KUULAB=peaarvuti · SHOW=kontsept+ts · CATMAP=media MB · VABA=ketas MB (punane<1G)${R}"
+}
+
+# ── 5) AVA JUHTPANEEL ─────────────────────────────────────────────────────
+tegevus_paneel() {
+  local url="http://localhost/show/show_admin2.html"
+  echo "${B}Avan juhtpaneeli:${R} $url"
+  setsid xdg-open "$url" >/dev/null 2>&1 </dev/null &
+  sleep 1
+  echo "${ROH}✓ Juhtpaneel avatud brauseris. CAT-ADMIN sulgub.${R}"
+  exit 0
+}
+
+# ── Praeguse seisu kuva ────────────────────────────────────────────────────
+naita_seis() {
+  load_cfg
+  echo "${B}${TYR}═══ CAT-ADMIN ═══${R}   ${DIM}$(hostname)${R}"
+  echo "${B}Praegune ekraani-paigutus:${R}"
+  local rida
+  while read -r rida; do
+    set -- $rida
+    printf "  %-12s ${KOL}%s${R} %s\n" "$1" "$2" "${3/primary/[primary]}"
+  done < <(connected_outputs)
+  echo "${DIM}Rollid: töölaud=${DESKTOP_OUT:-?}  TV=${TV_OUT:-?}  projektor=${PROJ_OUT:-–}${R}"
+  echo
+}
+
+# ── MAPING ⇄ TÖÖLAUD toggle ───────────────────────────────────────────────
+# maping ON  = kõik ekraanid peegeldatud töölauaks (mappimiseks)
+# maping OFF = kõik lauad eraldi: TV=oma ekraan, projektor=oma ekraan, töölaud=built-in
+tegevus_toggle() {
+  load_cfg
+  if [ "$MODE" = "maping" ]; then
+    tegevus_vaikimisi
+    load_cfg; MODE="toolaud"; save_cfg
+  else
+    tegevus_peegelda
+    load_cfg; MODE="maping"; save_cfg
+  fi
+}
+
+# ── STAATUS + show-peaarvuti (master) määramine kogu pargile ───────────────
+set_master() {
+  local mn="$1" mip="$2" muser="$3"
+  # Uuendab AINULT USER+TSIP (säilitab PR — masina-spetsiifiline). Loob faili kui puudub.
+  local rscript='for f in ~/.config/cat-tv/peaarvuti.cfg ~/.config/cat-map/peaarvuti.cfg; do
+    mkdir -p "$(dirname "$f")";
+    [ -f "$f" ] || printf "# CAT show-peaarvuti\nUSER=\nTSIP=\nPR=1\n" > "$f";
+    grep -q "^USER=" "$f" || echo "USER=" >> "$f";
+    grep -q "^TSIP=" "$f" || echo "TSIP=" >> "$f";
+    sed -i "s|^USER=.*|USER=__U__|; s|^TSIP=.*|TSIP=__I__|" "$f";
+  done'
+  rscript="${rscript//__U__/$muser}"; rscript="${rscript//__I__/$mip}"
+  local myip; myip=$(oma_ip)
+  local rida nimi ip user
+  for rida in "${PARK[@]}"; do
+    set -- $rida; nimi="$1"; ip="$2"; user="$3"
+    if [ "$ip" = "$myip" ]; then
+      bash -c "$rscript" && echo "  ${ROH}✓ $nimi (lokaalne)${R}" || echo "  ${PUN}✗ $nimi${R}"
+    else
+      if timeout 12 ssh -o ConnectTimeout=4 -o BatchMode=yes -o StrictHostKeyChecking=no \
+           -i "$MESH_KEY" "$user@$ip" "$rscript" 2>/dev/null; then
+        echo "  ${ROH}✓ $nimi${R}"
+      else
+        echo "  ${PUN}✗ $nimi (offline?)${R}"
+      fi
+    fi
+  done
+  echo "${DIM}Kõik pargis kuulavad nüüd ${KOL}$mn${R}${DIM}. Konf aktiveerub kui masin show-võrku liitub.${R}"
+}
+
+tegevus_staatus() {
+  tegevus_park
+  echo
+  echo "${B}Määra show-peaarvuti (master) — keda kogu park kuulab:${R}"
+  local i=1 rida
+  for rida in "${PARK[@]}"; do set -- $rida; printf "  ${TYR}%d${R}) %-7s ${DIM}%s${R}\n" "$i" "$1" "$2"; i=$((i+1)); done
+  printf "Master (number, tühi=jäta): "
+  local n; read -r n
+  [ -z "$n" ] && return
+  set -- ${PARK[$((n-1))]:-}; local mn="${1:-}" mip="${2:-}" muser="${3:-}"
+  [ -z "$mip" ] && { echo "${PUN}vale valik${R}"; return; }
+  printf "Sean ${KOL}%s${R} (%s) peaarvutiks KÕIGILE pargi masinatele. Kinnita (j/e): " "$mn" "$mip"
+  local kinnita; read -r kinnita
+  [ "$kinnita" = "j" ] || { echo "katkestatud"; return; }
+  set_master "$mn" "$mip" "$muser"
+}
+
+# ── SIMULATSIOONI PANEEL (catsim) ──────────────────────────────────────────
+tegevus_simulatsioon() {
+  local url="http://localhost/catsim/"
+  echo "${B}Avan simulatsiooni-paneeli:${R} $url"
+  setsid xdg-open "$url" >/dev/null 2>&1 </dev/null &
+  sleep 1
+  echo "${ROH}✓ catsim avatud. CAT-ADMIN sulgub.${R}"
+  tput cnorm 2>/dev/null; exit 0
+}
+
+# ── Klahvi-navigatsioon (DOS-stiilis: nooled, ENTER, ESC, Backspace) ───────
+read_key() {
+  local k rest
+  IFS= read -rsn1 k || { echo ESC; return; }
+  case "$k" in
+    $'\e') read -rsn2 -t 0.05 rest
+           case "$rest" in '[A') echo UP;; '[B') echo DOWN;; '[C') echo RIGHT;;
+             '[D') echo LEFT;; '') echo ESC;; *) echo OTHER;; esac ;;
+    '')          echo ENTER ;;
+    $'\x7f'|$'\x08') echo BACKSPACE ;;
+    *)           echo "OTHER" ;;
+  esac
+}
+
+paus(){ echo; printf "${DIM}[suvaline klahv jätkamiseks]${R} "; read -rsn1 _; }
+
+ITEMS=(); HINTS=()
+draw_menu() {
+  load_cfg
+  local toggle="Aktiveeri maping"; [ "$MODE" = "maping" ] && toggle="Aktiveeri Töölaud"
+  ITEMS=( "$toggle" "Staatus" "Show paneel" "Simulatsiooni paneel" "Välju" )
+  HINTS=( "mappimiseks on/off — off=kõik lauad eraldi" \
+          "show-võrk · master · määra pargile" \
+          "show_admin2.html → sulgeb cat-admini" \
+          "localhost/catsim → laeb cat-admini maha" \
+          "ESC — suleb cat-admini" )
+  clear 2>/dev/null
+  naita_seis
+  local INV=$'\e[7m' i
+  for i in "${!ITEMS[@]}"; do
+    if [ "$i" -eq "$SEL" ]; then
+      printf "  ${B}${INV} ▶ %-22s ${R}  ${DIM}%s${R}\n" "${ITEMS[$i]}" "${HINTS[$i]}"
+    else
+      printf "    ${TYR}%-22s${R}  ${DIM}%s${R}\n" "${ITEMS[$i]}" "${HINTS[$i]}"
+    fi
+  done
+  echo
+  echo "${DIM}↑/↓ liigu  ·  ENTER vali  ·  ESC/Backspace välju${R}"
+}
+
+SEL=0
+menyy() {
+  trap 'tput cnorm 2>/dev/null; clear 2>/dev/null' EXIT
+  tput civis 2>/dev/null
+  while true; do
+    draw_menu
+    case "$(read_key)" in
+      UP)   SEL=$(( (SEL - 1 + ${#ITEMS[@]}) % ${#ITEMS[@]} )) ;;
+      DOWN) SEL=$(( (SEL + 1) % ${#ITEMS[@]} )) ;;
+      ENTER)
+        tput cnorm 2>/dev/null
+        case "$SEL" in
+          0) clear; tegevus_toggle; paus ;;
+          1) clear; tegevus_staatus; paus ;;
+          2) clear; tegevus_paneel ;;        # väljub
+          3) clear; tegevus_simulatsioon ;;  # väljub
+          4) exit 0 ;;
+        esac
+        tput civis 2>/dev/null ;;
+      ESC|BACKSPACE) exit 0 ;;
+    esac
+  done
+}
+
+# ── Käsurea-režiim (skriptidele) ──────────────────────────────────────────
+case "${1:-}" in
+  peegelda)     tegevus_peegelda ;;
+  vaikimisi)    tegevus_vaikimisi ;;
+  maping)       tegevus_toggle ;;
+  park|staatus) tegevus_park ;;
+  rollid)       tegevus_rollid ;;
+  paneel)       tegevus_paneel ;;
+  simulatsioon) tegevus_simulatsioon ;;
+  *)            menyy ;;
+esac

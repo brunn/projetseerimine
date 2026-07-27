@@ -1,160 +1,105 @@
-# Projmap — Multi-zone Projection Mapping
+# Projetseerimine — Portiaz Show
 
-<p align="center">
-  <img src="projmap.svg" width="180" alt="Projmap icon"/>
-</p>
+Projection mapping ja TV-esitus Portiaz pargi masinatel. C + SDL2 + OpenGL + ffmpeg.
+Autor: **Björn Kass**.
 
-**Projmap** on minimalistlik projection mapping tööriist lavakujunduseks.
-C + SDL2 + OpenGL + ffmpeg — null väliseid raamistikke, ~500 rida koodi.
+## Struktuur
 
-Iga tsoon on iseseisev nelinurk oma videoga. Nurgad lohistatavad, automaatne salvestamine,
-kuni 16 samaaegset tsooni.
+| Kaust | Sisu |
+|---|---|
+| `projmap/` | Algne projmap (v3.3.1) — üksik mapping-editor. Ajalooline juur, oma [README](projmap/README.md). |
+| `cat-map/` | CAT-MAP: projektori mapping-editor + show-olekumasin. |
+| `cat-tv/` | CAT-TV: puhas TV-esitus (slotid, ilma mappinguta). |
+| `cat-admin/` | Pargi haldus: `cat-admin` TUI, `cat-park-sync.sh` (source-sünk + build). |
+| `konf/` | Masinate ekraani-rollid (`ekraanid.cfg`) + seisu-hetktõmmis. |
 
----
+`cat-map` ja `cat-tv` jagavad faile (`catmap_render.c`, `catmap_screen.c`,
+`catmap_overlay.c`, `catmap.h`) — need on praegu kummaski kaustas eraldi koopiana,
+täpselt nagu masinatel.
 
-## Omadused
+## ⛔ Käivitus on käsitsi — sundkäivitust EI OLE
 
-- **Multi-zone** — kuni 16 iseseisvat projitseerimisala
-- **Iga tsoon oma meediaga** — video (MP4, MKV, AVI, WebM, MOV, GIF) + pildid (JPG, PNG, BMP, WebP, TIFF)
-- **Reaalajas kalibratsioon** — lohista nurki hiirega, pilt kohandub koheselt
-- **Automaatne salvestamine** — seanss salvestatakse iga 3 sekundi järel
-- **Fullscreen** — käivitub otse projektoril, tuvastab teise ekraani automaatselt
-- **Bilineaarne warping** — 32×32 subdivided mesh tagab sujuva pildi ka kõveratel pindadel
-- **Null sõltuvust** — ainult SDL2, OpenGL 3.3, ffmpeg
+**Reegel (Björn, 2026-07-27):** *"Normaalne on see, et käivitan ise masinates ja tean,
+et väljundid on olemas ja laivis."*
 
-## Riistvara
+Show-appe käivitab **kasutaja ise**, õiges järjekorras: **kõigepealt CAT-MAP, siis CAT-TV**.
 
-Testitud: **Sanyo PLC-XU305A** (1024×768 XGA, 3LCD) + **ThinkPad X395** (AMD Vega, Ubuntu 24.04)
-
-Töötab iga projektoriga mis ühendub HDMI, VGA või DVI kaudu — projektor on lihtsalt teine monitor.
-
----
-
-## Paigaldamine
-
-### Ubuntu 22.04 / 24.04
-
-```bash
-git clone git@github.com:brunn/projetseerimine.git
-cd projetseerimine
-./install.sh
+```sh
+cd ~/cat-map && DISPLAY=:0 setsid nohup ./cat-map >/tmp/cat-map.log 2>&1 </dev/null &
+cd ~/cat-tv  && DISPLAY=:0 setsid nohup ./cat-tv  >/tmp/cat-tv.log  2>&1 </dev/null &
 ```
 
-Installer:
-1. Paigaldab kõik vajalikud paketid (`libsdl2-dev`, `libgl-dev`, ffmpeg teegid)
-2. Kompileerib lähtekoodi
-3. Paigaldab binary (`/usr/local/bin/projmap`)
-4. Loob menüükirje (**Heli ja video → Projmap**)
-5. Seadistab ikooni ja seansikaustad
+Kontroll logist: `[ekraan] roll=tv|projektor → WxH+X+Y`.
 
-### Käsitsi
+**ÄRA ehita ega taasta watchdogi.** Miks — vt [`cat-admin/arhiiv-keelatud/HOIATUS.md`](cat-admin/arhiiv-keelatud/HOIATUS.md).
 
-```bash
-sudo apt install build-essential libsdl2-dev libgl-dev \
-    libavformat-dev libavcodec-dev libswscale-dev libavutil-dev
-make
-./projmap
-```
+## Ekraani-rollid: EDID mm on tõe-allikas
 
----
+`cat-tv` ja `cat-map` loevad `~/.config/cat-admin/ekraanid.cfg`. See on **autoriteetne** —
+võidab sisemise resolutsiooni-heuristika. Vale cfg = app vales ekraanis, sõltumata res-idest.
 
-## Kasutamine
+Rolli määramiseks loe `xrandr | grep -w connected` **füüsilist mm-mõõtu**, mitte pordi nime:
 
-### Käivitamine
-
-```bash
-# Test pattern (kalibreerimiseks)
-projmap
-
-# Videofailidega (iga fail = eraldi tsoon)
-projmap video1.mp4 video2.mp4 video3.mp4
-```
-
-### Töövoog
-
-<p align="center">
-  <img src="doc/ui-toovoog.svg" width="700" alt="Töövoog"/>
-</p>
-
-1. **N** — lisa uus tsoon
-2. **Lohista** nurki hiirega paika
-3. **M** — vali video sellele tsoonile
-4. **S** — salvesta (või lase automaatsel salvestamisel teha)
-5. **C** — peida piirjooned → showtime!
-
-### Kalibratsioon
-
-<p align="center">
-  <img src="doc/ui-kalibratsioon.svg" width="700" alt="Kalibratsioon"/>
-</p>
-
-- Roheline piirjoon = aktiivne tsoon
-- Valged ruudud = lohistatavad nurgapunktid
-- Punane ruut = hetkel lohistatav
-- Kliki mis tahes nurka — valib lähima tsooni automaatselt
-
-### Klahvid
-
-<p align="center">
-  <img src="doc/ui-klahvid.svg" width="600" alt="Klahvid"/>
-</p>
-
-| Klahv | Tegevus |
-|-------|---------|
-| `N` | Lisa uus tsoon |
-| `Tab` / `1-9` | Vaheta aktiivne tsoon |
-| `M` | Vali meediafail (dialoog) |
-| `X` / `Del` | Kustuta tsoon |
-| `S` | Salvesta kohe |
-| `L` | Laadi konfig |
-| `C` | Peida/näita piirjooned |
-| `R` | Lähtesta nurgad |
-| `Space` | Paus/play |
-| `F` | Fullscreen toggle |
-| `Q` / `Esc` | Välju |
-
----
-
-## Automaatne salvestamine
-
-Projmap loob iga käivitamisel uue seansifaili:
+- suur mm (nt `698mm x 392mm`) → **TV**
+- `0mm x 0mm` (katki EDID) → **projektor**
+- ~300mm × ~170mm → läpaka ekraan (`DESKTOP_OUT`)
 
 ```
-~/Dokumendid/portiaz_projektsioonid/2026-02-25_19-01-39.cfg
+DESKTOP_OUT=eDP-1
+TV_OUT=DVI-I-1-1
+PROJ_OUT=DVI-I-2-2
+MODE=toolaud      # toolaud = laiendatud (NÕUTUD show'ks) | maping = peegeldus (kalibreerimiseks)
 ```
 
-- Muudatused salvestatakse automaatselt iga 3 sekundi järel
-- Väljumisel salvestatakse viimane olek
-- Töökonfig (`projmap.cfg`) uuendatakse samuti — järgmisel käivitamisel laetakse automaatselt
-- `L` klahv laadib eelmise seadistuse ilma ülekirjutamiseta
+**MODE=maping (peegeldus) põhjustab krahhe:** Intel Iris Xe masinatel Mesa-segfault
+(ravi: `LIBGL_ALWAYS_SOFTWARE=1`), Compiz-masinatel jääb gnome-paneel pildi peale.
+Show ajal MODE=toolaud, ekraanid ei tohi kattuda.
 
-## Ekraaniseadistus
+## Pargi seis 2026-07-27
 
-```bash
-# Projektor paremal, natiivresolutsioonil
-xrandr --output HDMI-A-0 --mode 1024x768 --right-of eDP
+| Masin | DESKTOP | TV | PROJEKTOR | Märkus |
+|---|---|---|---|---|
+| della | eDP-1 | DVI-I-1-1 | DVI-I-2-2 | TV+MAP, dellb-identne |
+| dellb | eDP-1 | DVI-I-1-1 | DVI-I-2-2 | TV+MAP, etalon |
+| dellv | eDP-1 | — | HDMI-1 | ainult MAP (Iris Xe) |
+| t420 | LVDS-1 | HDMI-1 | — | ainult TV, Compiz |
+| m7 | HDMI-2 | HDMI-1 | — | JUHT + TV |
+| msi | eDP-1 | HDMI-2 | — | ainult TV |
+| sonic | eDP-1 | HDMI-1 | — | TV (väline hetkel lahti) |
+| x395 | eDP | HDMI-A-0 | — | arendusmasin |
+
+**della = dellb koopia, pordid EI ole vahetatud.** Vana märkus vastupidisest oli vale ja
+saatis appid ristamisi (CAT-MAP telekasse, CAT-TV projektorile). Mõlemal Dell-il:
+`DVI-I-1-1` (698mm) = TV, `DVI-I-2-2` (0mm, katki EDID) = projektor.
+
+Töötav layout mõlemal:
+
+```sh
+xrandr --output eDP-1     --primary --mode 1920x1080 --pos 0x0 \
+       --output DVI-I-1-1           --mode 1920x1080 --pos 1920x0 \
+       --output DVI-I-2-2           --mode 1024x768  --pos 3840x0
 ```
 
-Projmap tuvastab teise ekraani automaatselt ja avab fullscreen akna projektorile.
-Kui on ainult üks ekraan, avab akna sellel.
+## Ehitamine
 
----
-
-## Arhitektuur
-
-```
-main.c    — SDL2/OpenGL render loop, tsoonide haldus, auto-save
-mesh.c    — 32×32 subdivided quad, bilineaarne interpolatsioon 4 nurgast
-video.c   — ffmpeg decoder (libavformat/avcodec/swscale), frame→RGB→textuur
-config.c  — multi-zone konfig save/load
+```sh
+cd cat-map && make      # → ./cat-map
+cd cat-tv  && make      # → ./cat-tv
 ```
 
-Homograafia põhineb bilineaarsel interpolatsioonil — 4 nurka defineerivad quadrilateraali,
-mesh subdivisiooni aste (32) tagab visuaalselt korrektse warping'u ka suurte
-perspektiivimoonututuste korral.
+Sõltuvused: `libsdl2-dev libsdl2-ttf-dev libavformat-dev libavcodec-dev libswscale-dev
+libavutil-dev libgl-dev`, tööriistad `xdotool wmctrl xrandr`.
 
-Iga tsoon on iseseisev OpenGL VAO/VBO/EBO + textuur + VideoPlayer.
-Kõik videod dekodeeritakse paralleelselt oma framereitiga.
+## Märkused koodile
+
+- `main.c` erineb `cat-tv` ja `cat-map` vahel (eri roll-vaikeväärtus ja eksport).
+- `cat-map/main.c` selles repos on x395 versioon (2026-06-19 19:06) — sisaldab kahte
+  parandust, mida pargi masinatel veel pole: klaviatuurifookuse haaramine (`wmctrl -i -a`,
+  et `q`/`ESC` jõuaks aknani) ja auto-eksport ka tavarežiimis. Parki pole levitatud,
+  sest praegune seis töötab.
+- `projmap.cfg` (tsoonid, NDC 0–1) on **masina-spetsiifiline kalibratsioon** — gitignore'is.
+  Projektori resolutsiooni muutmine muudab aspekti ja venitab mappingu → vajab
+  rekalibreerimist.
 
 ## Litsents
 
