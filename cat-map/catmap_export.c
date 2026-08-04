@@ -98,6 +98,7 @@ static const struct { const char *host; const char *ip; const char *user; } SIHT
     {"della", "100.88.143.78", "kasutaja"},
     {"dellb", "100.74.207.51", "kasutaja"},
     {"msi",   "100.66.154.114", "user"},
+    {"surf",  "100.111.178.105", "brunn"},
     {NULL, NULL, NULL}
 };
 

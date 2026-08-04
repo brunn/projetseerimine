@@ -41,6 +41,7 @@ static const struct { const char *nimi; const char *ip; } PARK[] = {
     {"m7","100.86.222.1"},     {"dellv","100.74.185.19"},
     {"sonic","100.103.0.51"},  {"m5","100.103.33.3"},
     {"msi","100.66.154.114"},
+    {"surf","100.111.178.105"},
 };
 #define PARK_N (int)(sizeof(PARK)/sizeof(PARK[0]))
 

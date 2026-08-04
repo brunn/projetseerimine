@@ -61,6 +61,7 @@ static GLuint mk_program(const char *vs, const char *fs) {
 static void loe_rolli_output(const char *roll, char *out, size_t n) {
     out[0] = 0;
     const char *key = (strcmp(roll,"tv")==0)        ? "TV_OUT="   :
+                      (strcmp(roll,"tv2")==0)       ? "TV2_OUT="  :
                       (strcmp(roll,"projektor")==0) ? "PROJ_OUT=" : "DESKTOP_OUT=";
     const char *home = getenv("HOME"); if (!home) return;
     char path[512];
@@ -77,6 +78,11 @@ static void loe_rolli_output(const char *roll, char *out, size_t n) {
 }
 static int leia_ekraan_rect(const char *roll, int *ox, int *oy, int *ow, int *oh) {
     char want[128]; loe_rolli_output(roll, want, sizeof(want));   /* cat-admin valik */
+    if (strcmp(roll,"tv2")==0 && !want[0]) {
+        /* teine TV AINULT selge määranguga — heuristika ei oska kaht TV-d eristada */
+        fprintf(stderr, "[ekraan] roll=tv2 nõuab TV2_OUT= määrangut ekraanid.cfg-s\n");
+        return -1;
+    }
     FILE *p = popen("xrandr 2>/dev/null", "r");
     if (!p) return -1;
     char line[512]; int leitud = 0, roll_match = 0;
@@ -130,7 +136,9 @@ static void mine_ekraanile(SDL_Window *win, const char *roll) {
 
 int main(int argc, char **argv)
 {
-    (void)argc; (void)argv;
+    /* "cat-tv 2" = teine TV samast masinast: ekraan TV2_OUT, ala masin=="<nimi>:2" */
+    int inst = (argc > 1 && strcmp(argv[1], "2") == 0) ? 2 : 1;
+    if (inst == 2) setenv("CATTV_INST", "2", 1);
     signal(SIGINT, on_signal); signal(SIGTERM, on_signal);
 
     if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
@@ -139,9 +147,10 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
-    SDL_Window *win = SDL_CreateWindow("cat-tv", 0, 0, 1280, 720, SDL_WINDOW_OPENGL);
+    SDL_Window *win = SDL_CreateWindow(inst == 2 ? "cat-tv2" : "cat-tv",
+                                       0, 0, 1280, 720, SDL_WINDOW_OPENGL);
     if (!win) { fprintf(stderr, "win: %s\n", SDL_GetError()); return 1; }
-    mine_ekraanile(win, "tv");                   /* CAT-TV → TV-ekraan (xrandr, ääristeta) */
+    mine_ekraanile(win, inst == 2 ? "tv2" : "tv"); /* CAT-TV → TV-ekraan (xrandr, ääristeta) */
 
     SDL_GLContext gl = SDL_GL_CreateContext(win);
     int vsync_ok = (SDL_GL_SetSwapInterval(1) == 0);
@@ -181,14 +190,14 @@ int main(int argc, char **argv)
     unsigned char must[3] = {0,0,0};
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 1, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, must);
 
-    /* logi → /tmp/cattv.log (SSH-ist kontrollitav) */
-    { FILE *lf = freopen("/tmp/cattv.log", "a", stderr);
+    /* logi → /tmp/cattv.log, teine instants /tmp/cattv2.log (SSH-ist kontrollitav) */
+    { FILE *lf = freopen(inst == 2 ? "/tmp/cattv2.log" : "/tmp/cattv.log", "a", stderr);
       if (lf) setvbuf(lf, NULL, _IOLBF, 0);
-      fprintf(stderr, "\n===== CAT-TV käivitus %ld =====\n", (long)time(NULL)); }
+      fprintf(stderr, "\n===== CAT-TV%s käivitus %ld =====\n", inst == 2 ? "2" : "", (long)time(NULL)); }
 
     if (catmap_init() != 0) fprintf(stderr, "[cattv] init ebaõnnestus\n");
     if (catmap_render_init() != 0) fprintf(stderr, "[cattv] render init ebaõnnestus\n");
-    mine_ekraanile(win, "tv");                /* auto-tuvastus ülim: TV-ekraan */
+    mine_ekraanile(win, inst == 2 ? "tv2" : "tv"); /* auto-tuvastus ülim: TV-ekraan */
 
     int ww, wh; SDL_GetWindowSize(win, &ww, &wh);
 

@@ -36,6 +36,7 @@ static const struct { const char *nimi; const char *ip; } PARK[] = {
     {"m7","100.86.222.1"},     {"dellv","100.74.185.19"},
     {"sonic","100.103.0.51"},  {"m5","100.103.33.3"},
     {"msi","100.66.154.114"},
+    {"surf","100.111.178.105"},
 };
 #define PARK_N (int)(sizeof(PARK)/sizeof(PARK[0]))
 
@@ -113,7 +114,7 @@ static int kysi_pea_seis(int *enabled_out, int *kontsept_out)
        vali aktiivne slot, väljasta meediafail. % → %% (printf). */
     const char *jq_mall =
         ".kontsept_aktiivne as $k "
-        "| ([ (.tv // {}) | to_entries[] | select(.value.masin == \"%s\") ][0].value) as $a "
+        "| ([ (.tv // {}), (.pc // {}) | to_entries[] | select(.value.masin == \"%s\") ][0].value) as $a "
         "| (($a.enabled) // false) as $e "
         "| (.alusta_ts // null) as $al "
         "| (.kestus_s // 1) as $kes "
@@ -242,6 +243,13 @@ int catmap_init(void) {
             strncpy(g_oma_nimi, PARK[i].nimi, sizeof(g_oma_nimi)-1);
             break;
         }
+    /* teine instants ("cat-tv 2"): ala-vaste on "<nimi>:2" (v3_vanaks kirjutab nii,
+       kui sama masin on kahel TV/PC-rajal). Ekraani valib main.c TV2_OUT järgi. */
+    const char *inst = getenv("CATTV_INST");
+    if (g_oma_nimi[0] && inst && strcmp(inst, "2") == 0) {
+        size_t l = strlen(g_oma_nimi);
+        snprintf(g_oma_nimi + l, sizeof(g_oma_nimi) - l, ":2");
+    }
     fprintf(stderr, "[cattv] oma IP=%s nimi=%s\n", g_oma_tsip, g_oma_nimi[0]?g_oma_nimi:"(tundmatu)");
 
     konf_loe();
